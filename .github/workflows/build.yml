@@ -29,20 +29,60 @@ jobs:
           "$sdkmanager" 'platforms;android-34' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
       - name: Fetch pinned runtime engine and apply overlay
         run: bash scripts/prepare-engine.sh
-      - name: Build and test Android app
+      - name: Restore persistent signing key
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          WINED_KEYSTORE_BASE64: ${{ secrets.WINED_KEYSTORE_BASE64 }}
+          WINED_KEYSTORE_PASSWORD: ${{ secrets.WINED_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$WINED_KEYSTORE_BASE64" || -z "$WINED_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Configure WINED_KEYSTORE_BASE64 and WINED_KEYSTORE_PASSWORD in repository Actions secrets. Refusing to publish with a temporary key."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$WINED_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wined-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/wined-release.jks" -alias wined -storepass:env WINED_KEYSTORE_PASSWORD >/dev/null
+      - name: Run unit tests
         working-directory: engine
-        run: bash gradlew --no-daemon :app:testWinxclipseDebugUnitTest :app:assembleWinxclipseDebug
+        run: bash gradlew --no-daemon :app:testWinxclipseDebugUnitTest
+      - name: Build signed release APK
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        working-directory: engine
+        env:
+          KEYSTORE_STORE_FILE: ${{ runner.temp }}/wined-release.jks
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.WINED_KEYSTORE_PASSWORD }}
+          KEYSTORE_KEY_ALIAS: wined
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.WINED_KEYSTORE_PASSWORD }}
+        run: |
+          export WINED_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
+          bash gradlew --no-daemon :app:assembleWinxclipseRelease
+      - name: Build unsigned-for-distribution debug preview
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+        working-directory: engine
+        run: bash gradlew --no-daemon :app:assembleWinxclipseDebug
+      - name: Remove private signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/wined-release.jks"
       - name: Collect APK and corresponding source
         run: |
           mkdir -p dist
-          apk="$(find engine/app/build/outputs/apk/winxclipse/debug -name '*.apk' -print -quit)"
+          if [[ "$GITHUB_REF" == "refs/heads/main" && "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            variant=release
+            output=Wined-0.1.0-arm64.apk
+          else
+            variant=debug
+            output=Wined-0.1.0-arm64-debug.apk
+          fi
+          apk="$(find "engine/app/build/outputs/apk/winxclipse/$variant" -name '*.apk' -print -quit)"
           test -n "$apk"
-          cp "$apk" dist/Wined-0.1.0-arm64-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
+          cp "$apk" "dist/$output"
           (cd dist && sha256sum *.apk > SHA256SUMS)
           tar --exclude=.git --exclude=.gradle --exclude=.cxx --exclude=build --exclude=local.properties -czf Wined-0.1.0-source.tar.gz engine scripts overlay engine.lock README.md LICENSE .github/workflows/build.yml
       - uses: actions/upload-artifact@v4
         with:
-          name: Wined-arm64-debug
+          name: Wined-arm64-apk
           path: dist/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -61,7 +101,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Wined-arm64-debug
+          name: Wined-arm64-apk
           path: release
       - uses: actions/download-artifact@v4
         with:
@@ -82,5 +122,5 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Wined 0.1.0 — Preview ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
             --prerelease \
-            --notes "ARM64 experimental debug APK. Automated build and unit tests passed; Android device compatibility is not yet verified. Debug signing keys may vary between builds. Corresponding GPL source and SHA256 checksums are attached." \
-            Wined-0.1.0-arm64-debug.apk Wined-0.1.0-source.tar.gz SHA256SUMS
+            --notes "ARM64 experimental APK signed with the persistent Wined release key. Automated build and unit tests passed; device compatibility is not guaranteed. Migration from older debug-key APKs may require a one-time reinstall. Corresponding GPL source and SHA256 checksums are attached." \
+            Wined-0.1.0-arm64.apk Wined-0.1.0-source.tar.gz SHA256SUMS

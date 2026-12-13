@@ -3,7 +3,18 @@
 Android ARM64 launcher for local Windows games, based on the GPL-3.0 WinXclipse engine (itself based on Winlator CMOD). Wined is a downstream project, not an official release of WinXclipse, Wine or Valve.
 
 ## Build
-Download the APK from [GitHub Releases](https://github.com/Jfdedit3/Wined/releases). Each successful main-branch build publishes a versioned experimental pre-release with the ARM64 APK, corresponding source and SHA256 checksums. Pull requests and failed builds are never published. Artifacts remain available in GitHub Actions. The workflow checks out the pinned upstream source, retrieves Git LFS runtime assets and submodules, applies the Wined overlay, runs tests and builds the APK. The corresponding patched source is also uploaded. Debug APKs use a temporary debug signing key; do not rely on them for in-place upgrades between runs.
+Download the APK from [GitHub Releases](https://github.com/Jfdedit3/Wined/releases). Each successful main-branch build publishes a versioned experimental pre-release with the ARM64 APK, corresponding source and SHA256 checksums. Pull requests and failed builds are never published. Artifacts remain available in GitHub Actions. The workflow checks out the pinned upstream source, retrieves Git LFS runtime assets and submodules, applies the Wined overlay, runs tests and builds the APK. The corresponding patched source is also uploaded. Main-branch releases require a persistent private signing key; the build fails if it is absent. The Android package remains com.jfdedit3.wined and the versionCode increases with each workflow run. Pull requests use debug signing and cannot publish releases.
+
+## Signing setup (repository owner, once)
+Run the following on a trusted computer with JDK and authenticated GitHub CLI. Keep the keystore backup offline. The public repository must never contain a private signing key.
+
+```bash
+bash scripts/setup-signing.sh
+```
+
+This creates a new local JKS (alias `wined`) and uploads two encrypted repository Actions secrets: `WINED_KEYSTORE_BASE64` and `WINED_KEYSTORE_PASSWORD`. If you already have the intended signing key, do not overwrite or regenerate it; upload that same key with the expected alias and password. After setup, rerun the latest failed workflow or dispatch a new build.
+
+Earlier APKs were signed with ephemeral debug keys. Unless the exact original private key was retained, moving to the persistent key requires backing up your containers and uninstalling/reinstalling once. Subsequent signed builds with the same key can update in place. Never replace the persistent key without a migration plan.
 
 Locally, with Git LFS, Python 3, JDK 17, Android SDK 34/35 and NDK 27.0.12077973:
 ```sh

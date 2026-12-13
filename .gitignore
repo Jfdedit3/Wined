@@ -2,3 +2,9 @@ engine/
 *.apk
 *.tar.gz
 __pycache__/
+
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.keystore.b64
