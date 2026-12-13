@@ -42,7 +42,12 @@ public final class WinedToolsActivity extends Activity {
             ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo(); getSystemService(ActivityManager.class).getMemoryInfo(mem);
             report(Build.MODEL+" · "+GPUInformation.getRendererName()+" · "+(mem.totalMem/1048576)+" Mio RAM\nProfil suggéré : Équilibré. Le pilote graphique et le runtime installés restent inchangés.");
         }));
-        label("Manettes connectées"); controllerStatus=new TextView(this); body.addView(controllerStatus); button("Actualiser / tester les boutons",this::controllers); controllers();
+        label("Manettes connectées");
+        com.winlator.cmod.inputcontrols.ControllerManager cm=com.winlator.cmod.inputcontrols.ControllerManager.getInstance();
+        cm.init(getApplicationContext());
+        Switch auto=new Switch(this);auto.setText("Attribution automatique des manettes");auto.setChecked(cm.isAutoGrabEnabled());auto.setOnCheckedChangeListener((v,on)->cm.setAutoGrabEnabled(on));body.addView(auto);
+        Switch vibration=new Switch(this);vibration.setText("Vibrations");vibration.setChecked(cm.isMasterVibrationEnabled());vibration.setOnCheckedChangeListener((v,on)->cm.setMasterVibrationEnabled(on));body.addView(vibration);
+        controllerStatus=new TextView(this); body.addView(controllerStatus); button("Actualiser / tester les boutons",this::controllers); controllers();
         label("Maintenance"); button("Vérifier les mises à jour",()->submit(()->{
             WinedUpdater.Release release=WinedUpdater.find(this);
             if(release==null) { report("Aucune version signée plus récente trouvée."); return; }
@@ -54,6 +59,7 @@ public final class WinedToolsActivity extends Activity {
         button("Exporter les diagnostics ZIP",()->submit(this::diagnostics));
         status=new TextView(this); body.addView(status);
     }
+    @Override protected void onResume(){super.onResume();if(controllerStatus!=null)controllers();}
     private void controllers() {
         StringBuilder s=new StringBuilder();
         for(int id:InputDevice.getDeviceIds()) { InputDevice d=InputDevice.getDevice(id); if(d!=null&&((d.getSources()&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD||(d.getSources()&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK)) s.append(d.getName()).append(" (").append(id).append(")\n"); }

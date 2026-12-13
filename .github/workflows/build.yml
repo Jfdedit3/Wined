@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      slim:
+        description: 'Also build experimental slim APK and publish verified runtime archives'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -99,6 +104,14 @@ jobs:
         if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
         working-directory: engine
         run: bash ../scripts/gradle-retry.sh --no-daemon --no-configuration-cache --build-cache --parallel --stacktrace :app:testWinxclipseDebugUnitTest :app:assembleWinxclipseDebug
+      - name: Build optional slim release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.slim
+        env:
+          KEYSTORE_STORE_FILE: ${{ runner.temp }}/wined-release.jks
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.WINED_KEYSTORE_PASSWORD }}
+          KEYSTORE_KEY_ALIAS: wined
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.WINED_KEYSTORE_PASSWORD }}
+        run: bash scripts/build-slim.sh
       - name: Native cache statistics
         if: always()
         run: ccache -s
@@ -116,10 +129,11 @@ jobs:
             output=Wined-0.1.0-arm64-debug.apk
           fi
           apk="$(find "engine/app/build/outputs/apk/winxclipse/$variant" -name '*.apk' -print -quit)"
+          if [[ -f "$RUNNER_TEMP/wined-full.apk" ]]; then apk="$RUNNER_TEMP/wined-full.apk"; fi
           test -n "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
           cp "$apk" "dist/$output"
-          (cd dist && sha256sum *.apk > SHA256SUMS)
+          (cd dist && shopt -s nullglob && sha256sum *.apk *.tzst > SHA256SUMS)
           tar --exclude=.git --exclude=.gradle --exclude=.cxx --exclude=build --exclude=local.properties -I 'gzip -1' -cf Wined-0.1.0-source.tar.gz engine scripts overlay tests engine.lock README.md LICENSE .github/workflows/build.yml
       - uses: actions/upload-artifact@v4
         with:
@@ -160,10 +174,14 @@ jobs:
           sha256sum -c SHA256SUMS
           sha256sum Wined-0.1.0-source.tar.gz >> SHA256SUMS
           tag="v0.1.0-preview.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          assets=(Wined-0.1.0-arm64.apk Wined-0.1.0-source.tar.gz SHA256SUMS)
+          if [[ -f Wined-0.1.0-arm64-slim.apk ]]; then
+            assets+=(Wined-0.1.0-arm64-slim.apk runtime-imagefs.tzst runtime-proton-9.0-arm64ec.tzst)
+          fi
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Wined 0.1.0 — Preview ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
             --prerelease \
             --notes "ARM64 experimental APK signed with the persistent Wined release key. Automated build and unit tests passed; device compatibility is not guaranteed. Migration from older debug-key APKs may require a one-time reinstall. Corresponding GPL source and SHA256 checksums are attached." \
-            Wined-0.1.0-arm64.apk Wined-0.1.0-source.tar.gz SHA256SUMS
+            "${assets[@]}"

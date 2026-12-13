@@ -100,6 +100,34 @@ PATCHES = [
   ]
 ]
 
+PATCHES.extend([
+  [
+    "java/com/winlator/cmod/core/TarCompressorUtils.java",
+    "InputStream input = context.getAssets().open(assetFile);",
+    "InputStream input = com.winlator.cmod.wined.RuntimeAssets.open(context, assetFile);"
+  ],
+  [
+    "java/com/winlator/cmod/xenvironment/ImageFsInstaller.java",
+    "                final int[] wineCompleted = {0};",
+    "                boolean imageNeeded = forceImage || !imageFs.isValid() || imageFs.getVersion() < LATEST_VERSION;\n                boolean wineNeeded = imageNeeded;\n                for (String version : wineVersions)\n                    wineNeeded |= !ImageFsMaintenance.hasBundledWine(new File(root, \"opt/\" + version));\n                com.winlator.cmod.wined.RuntimeAssets.prefetchIfNeeded(context, imageNeeded, wineNeeded);\n                final int[] wineCompleted = {0};"
+  ],
+  [
+    "java/com/winlator/cmod/container/ContainerManager.java",
+    "                // Get the next container ID and set the new container name",
+    "                com.winlator.cmod.wined.BackupIntegrity.verifyIfPresent(importDir);\n                // Get the next container ID and set the new container name"
+  ],
+  [
+    "java/com/winlator/cmod/container/ContainerManager.java",
+    "                // Create the new container object and load the configuration copied with it",
+    "                try { com.winlator.cmod.wined.BackupIntegrity.verifyIfPresent(newContainerDir); }\n                catch (java.io.IOException error) { FileUtils.delete(newContainerDir); throw error; }\n                com.winlator.cmod.wined.BackupIntegrity.removeManifest(newContainerDir);\n                // Create the new container object and load the configuration copied with it"
+  ],
+  [
+    "java/com/winlator/cmod/container/ContainerManager.java",
+    "                completed=destination;",
+    "                com.winlator.cmod.wined.BackupIntegrity.write(destination);\n                completed=destination;"
+  ]
+])
+
 def apply_features(main: Path):
     for relative, old, new in PATCHES:
         path = main / relative
