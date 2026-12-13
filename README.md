@@ -23,6 +23,9 @@ cd engine
 bash gradlew :app:testWinxclipseDebugUnitTest :app:assembleWinxclipseDebug
 ```
 
+## Automatic audio
+New containers default to Auto and the bundled `wt_210k_G.sf2` SoundFont. Auto first tries PulseAudio, checks for the AAudio sink before starting Wine, and falls back to ALSA-Reflector if the sink cannot be reached. Existing explicit driver choices and shortcut overrides are preserved; select Auto in both if needed. Auto uses the bundled MIDI font when none is selected. Manual drivers remain available. The startup probe checks sink availability, not end-to-end playback or individual game compatibility.
+
 ## Engine and controls
 - Wine and Android-adapted Proton (including ARM64EC), FEXCore and Box64.
 - Per-container settings and shortcuts, DXVK, VKD3D-Proton, WineD3D where supported, Windows components, audio, CPU affinity, graphics settings, input controls, and logs.
