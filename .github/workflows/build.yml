@@ -87,11 +87,11 @@ jobs:
           KEYSTORE_KEY_PASSWORD: ${{ secrets.WINED_KEYSTORE_PASSWORD }}
         run: |
           export WINED_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
-          bash gradlew --no-daemon --no-configuration-cache --build-cache --parallel --stacktrace :app:testWinxclipseReleaseUnitTest :app:assembleWinxclipseRelease
+          bash ../scripts/gradle-retry.sh --no-daemon --no-configuration-cache --build-cache --parallel --stacktrace :app:testWinxclipseReleaseUnitTest :app:assembleWinxclipseRelease
       - name: Test and build debug preview
         if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
         working-directory: engine
-        run: bash gradlew --no-daemon --no-configuration-cache --build-cache --parallel --stacktrace :app:testWinxclipseDebugUnitTest :app:assembleWinxclipseDebug
+        run: bash ../scripts/gradle-retry.sh --no-daemon --no-configuration-cache --build-cache --parallel --stacktrace :app:testWinxclipseDebugUnitTest :app:assembleWinxclipseDebug
       - name: Native cache statistics
         if: always()
         run: ccache -s
