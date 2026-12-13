@@ -7,26 +7,60 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: wined-${{ github.ref }}
+  group: wined-build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      CCACHE_DIR: ${{ runner.temp }}/wined-ccache
+      CCACHE_MAXSIZE: 1G
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install build dependencies
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Install missing build dependencies only
         run: |
-          sudo apt-get update
-          sudo apt-get install -y git-lfs ninja-build
+          set -euo pipefail
+          missing=()
+          command -v git-lfs >/dev/null || missing+=(git-lfs)
+          command -v ninja >/dev/null || missing+=(ninja-build)
+          command -v ccache >/dev/null || missing+=(ccache)
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y "${missing[@]}"
+          fi
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$sdkmanager"
-          (set +o pipefail; yes | "$sdkmanager" --licenses >/dev/null)
-          "$sdkmanager" 'platforms;android-34' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+          packages=()
+          [[ -f "$ANDROID_HOME/platforms/android-34/android.jar" ]] || packages+=('platforms;android-34')
+          [[ -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]] || packages+=('build-tools;35.0.0')
+          [[ -f "$ANDROID_HOME/ndk/27.0.12077973/source.properties" ]] || packages+=('ndk;27.0.12077973')
+          [[ -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]] || packages+=('cmake;3.22.1')
+          if (( ${#packages[@]} )); then
+            (set +o pipefail; yes | "$sdkmanager" --licenses >/dev/null)
+            "$sdkmanager" "${packages[@]}"
+          fi
+      - name: Restore native compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: wined-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine.lock') }}-${{ github.sha }}
+          restore-keys: |
+            wined-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine.lock') }}-
+      - name: Initialize compiler cache
+        run: |
+          mkdir -p "$CCACHE_DIR"
+          ccache -z
       - name: Fetch pinned runtime engine and apply overlay
         run: bash scripts/prepare-engine.sh
       - name: Restore persistent signing key
@@ -43,12 +77,7 @@ jobs:
           umask 077
           printf '%s' "$WINED_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wined-release.jks"
           keytool -list -keystore "$RUNNER_TEMP/wined-release.jks" -alias wined -storepass:env WINED_KEYSTORE_PASSWORD >/dev/null
-      - name: Run unit tests
-        working-directory: engine
-        run: |
-          export WINED_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
-          bash gradlew --no-daemon --stacktrace :app:testWinxclipseDebugUnitTest
-      - name: Build signed release APK
+      - name: Test and build signed release APK
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         working-directory: engine
         env:
@@ -58,11 +87,14 @@ jobs:
           KEYSTORE_KEY_PASSWORD: ${{ secrets.WINED_KEYSTORE_PASSWORD }}
         run: |
           export WINED_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
-          bash gradlew --no-daemon --no-configuration-cache --stacktrace :app:assembleWinxclipseRelease
-      - name: Build unsigned-for-distribution debug preview
+          bash gradlew --no-daemon --no-configuration-cache --build-cache --parallel --stacktrace :app:testWinxclipseReleaseUnitTest :app:assembleWinxclipseRelease
+      - name: Test and build debug preview
         if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
         working-directory: engine
-        run: bash gradlew --no-daemon :app:assembleWinxclipseDebug
+        run: bash gradlew --no-daemon --no-configuration-cache --build-cache --parallel --stacktrace :app:testWinxclipseDebugUnitTest :app:assembleWinxclipseDebug
+      - name: Native cache statistics
+        if: always()
+        run: ccache -s
       - name: Remove private signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/wined-release.jks"
@@ -81,17 +113,19 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
           cp "$apk" "dist/$output"
           (cd dist && sha256sum *.apk > SHA256SUMS)
-          tar --exclude=.git --exclude=.gradle --exclude=.cxx --exclude=build --exclude=local.properties -czf Wined-0.1.0-source.tar.gz engine scripts overlay engine.lock README.md LICENSE .github/workflows/build.yml
+          tar --exclude=.git --exclude=.gradle --exclude=.cxx --exclude=build --exclude=local.properties -I 'gzip -1' -cf Wined-0.1.0-source.tar.gz engine scripts overlay engine.lock README.md LICENSE .github/workflows/build.yml
       - uses: actions/upload-artifact@v4
         with:
           name: Wined-arm64-apk
           path: dist/
           if-no-files-found: error
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
           name: Wined-corresponding-source
           path: Wined-0.1.0-source.tar.gz
           if-no-files-found: error
+          compression-level: 0
 
   publish:
     name: Publish APK to GitHub Releases
