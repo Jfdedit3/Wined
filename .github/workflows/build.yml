@@ -1,0 +1,50 @@
+name: Build Wined
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wined-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-lfs ninja-build
+          sdkmanager 'platforms;android-34' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+      - name: Fetch pinned runtime engine and apply overlay
+        run: bash scripts/prepare-engine.sh
+      - name: Build and test Android app
+        working-directory: engine
+        run: bash gradlew --no-daemon :app:testWinxclipseDebugUnitTest :app:assembleWinxclipseDebug
+      - name: Collect APK and corresponding source
+        run: |
+          mkdir -p dist
+          apk="$(find engine/app/build/outputs/apk/winxclipse/debug -name '*.apk' -print -quit)"
+          test -n "$apk"
+          cp "$apk" dist/Wined-0.1.0-arm64-debug.apk
+          sha256sum dist/*.apk > dist/SHA256SUMS
+          tar --exclude=.git --exclude=.gradle --exclude=.cxx --exclude=build --exclude=local.properties -czf Wined-0.1.0-source.tar.gz engine scripts overlay engine.lock README.md .github/workflows/build.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wined-arm64-debug
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wined-corresponding-source
+          path: Wined-0.1.0-source.tar.gz
+          if-no-files-found: error

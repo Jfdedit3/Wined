@@ -1,0 +1,4 @@
+engine/
+*.apk
+*.tar.gz
+__pycache__/
