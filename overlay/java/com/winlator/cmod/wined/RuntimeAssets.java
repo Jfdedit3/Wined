@@ -1,6 +1,6 @@
 package com.winlator.cmod.wined;
 import android.content.Context;
-import com.winlator.cmod.contents.Downloader;
+import com.winlator.cmod.contents.ResumableDownload;
 import java.io.*;
 import java.security.MessageDigest;
 import java.util.*;
@@ -33,10 +33,11 @@ public final class RuntimeAssets {
         File dst=new File(dir,expected+".tzst"), pending=new File(dir,expected+".pending");
         if(dst.isFile()&&dst.length()==size&&expected.equals(hash(dst)))return dst;
         dst.delete();
-        if(!Downloader.downloadFile("https://github.com/Jfdedit3/Wined/releases/download/"+tag+"/runtime-"+name,pending))
+        if(ResumableDownload.download("https://github.com/Jfdedit3/Wined/releases/download/"+tag+"/runtime-"+name,pending,new ResumableDownload.Control(),null)!=ResumableDownload.Result.COMPLETE)
             throw new IOException("Runtime download failed");
-        if(pending.length()!=size||!expected.equals(hash(pending))){pending.delete();throw new IOException("Runtime SHA256 mismatch");}
+        if(pending.length()!=size||!expected.equals(hash(pending))){ResumableDownload.discard(pending);throw new IOException("Runtime SHA256 mismatch");}
         if(!pending.renameTo(dst))throw new IOException("Runtime cache commit failed");
+        ResumableDownload.discard(pending);
         return dst;
     }
     public static void prefetchIfNeeded(Context c,boolean imageNeeded,boolean wineNeeded)throws IOException{

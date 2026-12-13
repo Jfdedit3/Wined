@@ -50,3 +50,5 @@ CI also caches pinned LFS payloads and runs overlay regression smoke tests befor
 
 ## Optional slim build and backup checksums
 Dispatch Build Wined with `slim=true` to publish a second, smaller APK alongside the full offline APK. The slim variant externalizes the two large base archives (ImageFS and bundled ARM64EC Proton), with SHA256 and size embedded in its signed APK; it fetches them before a destructive base upgrade and caches verified archives by hash. All other components remain embedded. This variant needs internet on first installation/repair, and updates currently use the full APK. Normal pushes build only the full variant. Backups now include a SHA256 manifest checked before and after import (old backups remain supported; symlinks are not hashed). Controller tools expose upstream auto assignment and vibration preferences.
+
+Both ordinary and resumable component transfers enforce HTTPS (with a loopback exception for local fixtures). Slim archives use the resumable transport and are authenticated by the hashes in the signed APK. Upstream third-party catalog entries without a checksum still cannot be cryptographically authenticated.

@@ -128,6 +128,19 @@ PATCHES.extend([
   ]
 ])
 
+PATCHES.extend([
+  [
+    "java/com/winlator/cmod/contents/ResumableDownload.java",
+    "        if (control == null) throw new IllegalArgumentException(\"A download control is required\");",
+    "        if (control == null) throw new IllegalArgumentException(\"A download control is required\");\n        try { if (!Downloader.isTrustedTransport(new URL(address))) return Result.FAILED; }\n        catch (java.net.MalformedURLException e) { return Result.FAILED; }"
+  ],
+  [
+    "java/com/winlator/cmod/contents/ResumableDownload.java",
+    "                        int response = connection.getResponseCode();",
+    "                        int response = connection.getResponseCode();\n                        if (!Downloader.isTrustedTransport(connection.getURL())) return Result.FAILED;"
+  ]
+])
+
 def apply_features(main: Path):
     for relative, old, new in PATCHES:
         path = main / relative
@@ -145,7 +158,7 @@ def apply_features(main: Path):
     source = source.replace('!"https".equalsIgnoreCase(connection.getURL().getProtocol())', '!isTrustedTransport(connection.getURL())')
     source = source.replace('public class Downloader {', '''public class Downloader {
     // Loopback HTTP is supported for local fixtures and local content servers only.
-    private static boolean isTrustedTransport(URL url) {
+    static boolean isTrustedTransport(URL url) {
         return "https".equalsIgnoreCase(url.getProtocol())
             || ("http".equalsIgnoreCase(url.getProtocol())
                 && ("127.0.0.1".equals(url.getHost()) || "[::1]".equals(url.getHost())));
