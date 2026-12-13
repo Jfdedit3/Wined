@@ -7,7 +7,7 @@ import androidx.core.content.FileProvider;
 import org.json.*;
 import java.io.*;
 import java.net.*;
-import java.security.*;
+import java.security.MessageDigest;
 import java.util.*;
 
 final class WinedUpdater {

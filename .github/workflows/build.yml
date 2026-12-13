@@ -61,6 +61,13 @@ jobs:
         run: |
           mkdir -p "$CCACHE_DIR"
           ccache -z
+      - name: Test Wined overlay policies
+        run: python3 -m unittest discover -s tests -v
+      - name: Restore pinned Git LFS objects
+        uses: actions/cache@v4
+        with:
+          path: .wined-lfs
+          key: wined-lfs-v1-${{ runner.os }}-${{ hashFiles('engine.lock') }}
       - name: Fetch pinned runtime engine and apply overlay
         run: bash scripts/prepare-engine.sh
       - name: Restore persistent signing key
@@ -113,7 +120,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
           cp "$apk" "dist/$output"
           (cd dist && sha256sum *.apk > SHA256SUMS)
-          tar --exclude=.git --exclude=.gradle --exclude=.cxx --exclude=build --exclude=local.properties -I 'gzip -1' -cf Wined-0.1.0-source.tar.gz engine scripts overlay engine.lock README.md LICENSE .github/workflows/build.yml
+          tar --exclude=.git --exclude=.gradle --exclude=.cxx --exclude=build --exclude=local.properties -I 'gzip -1' -cf Wined-0.1.0-source.tar.gz engine scripts overlay tests engine.lock README.md LICENSE .github/workflows/build.yml
       - uses: actions/upload-artifact@v4
         with:
           name: Wined-arm64-apk

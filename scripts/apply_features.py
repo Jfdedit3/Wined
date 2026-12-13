@@ -113,6 +113,16 @@ def apply_features(main: Path):
     source = source.replace("URL url = new URL(address);\n            connection = url.openConnection();", "URL url = new URL(address);\n            if (!\"https\".equalsIgnoreCase(url.getProtocol())) return null;\n            connection = url.openConnection();")
     source = source.replace("int response = connection.getResponseCode();", "int response = connection.getResponseCode();\n            if (!\"https\".equalsIgnoreCase(connection.getURL().getProtocol())) return false;")
     source = source.replace("int response = ((HttpURLConnection) connection).getResponseCode();", "int response = ((HttpURLConnection) connection).getResponseCode();\n                if (!\"https\".equalsIgnoreCase(connection.getURL().getProtocol())) return null;")
+    source = source.replace('!"https".equalsIgnoreCase(url.getProtocol())', '!isTrustedTransport(url)')
+    source = source.replace('!"https".equalsIgnoreCase(connection.getURL().getProtocol())', '!isTrustedTransport(connection.getURL())')
+    source = source.replace('public class Downloader {', '''public class Downloader {
+    // Loopback HTTP is supported for local fixtures and local content servers only.
+    private static boolean isTrustedTransport(URL url) {
+        return "https".equalsIgnoreCase(url.getProtocol())
+            || ("http".equalsIgnoreCase(url.getProtocol())
+                && ("127.0.0.1".equals(url.getHost()) || "[::1]".equals(url.getHost())));
+    }
+''')
     downloader.write_text(source, encoding="utf-8")
     root = Path(__file__).resolve().parents[1] / "overlay"
     for relative in ("java/com/winlator/cmod/wined", "res/values/wined_features.xml"):

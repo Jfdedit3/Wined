@@ -11,6 +11,8 @@ fi
 git lfs version
 GIT_LFS_SKIP_SMUDGE=1 git clone --no-checkout --filter=blob:none https://github.com/avavo/WinXclipse.git engine
 GIT_LFS_SKIP_SMUDGE=1 git -C engine checkout --detach "$rev"
+mkdir -p "$root/.wined-lfs"
+git -C engine config lfs.storage "$root/.wined-lfs"
 git -C engine lfs pull
 git -C engine submodule update --init --recursive
 python3 scripts/apply-overlay.py engine
