@@ -68,7 +68,7 @@ for relative in ("res/values-fr/strings.xml", "res/drawable/wined_icon.xml"):
     ET.parse(p)
 
 # Detect missing LFS payloads before spending time on the Android build.
-for name in ("imagefs.tzst", "container_pattern.tzst", "container_pattern_bionic.tzst", "proton-9.0-arm64ec.tzst"):
+for name in ("imagefs.tzst", "container_pattern_common.tzst", "proton-9.0-arm64ec_container_pattern.tzst", "proton-9.0-arm64ec.tzst"):
     p = main / "assets" / name
     if not p.is_file():
         raise RuntimeError(f"Missing runtime asset: {name}")
