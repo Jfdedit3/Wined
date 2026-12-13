@@ -3,7 +3,7 @@
 Android ARM64 launcher for local Windows games, based on the GPL-3.0 WinXclipse engine (itself based on Winlator CMOD). Wined is a downstream project, not an official release of WinXclipse, Wine or Valve.
 
 ## Build
-GitHub Actions → **Build Wined** → Artifacts → Wined-arm64-debug. The workflow checks out the pinned upstream source, retrieves Git LFS runtime assets and submodules, applies the Wined overlay, runs tests and builds the APK. The corresponding patched source is also uploaded. Debug APKs use a temporary debug signing key; do not rely on them for in-place upgrades between runs.
+Download the APK from [GitHub Releases](https://github.com/Jfdedit3/Wined/releases). Each successful main-branch build publishes a versioned experimental pre-release with the ARM64 APK, corresponding source and SHA256 checksums. Pull requests and failed builds are never published. Artifacts remain available in GitHub Actions. The workflow checks out the pinned upstream source, retrieves Git LFS runtime assets and submodules, applies the Wined overlay, runs tests and builds the APK. The corresponding patched source is also uploaded. Debug APKs use a temporary debug signing key; do not rely on them for in-place upgrades between runs.
 
 Locally, with Git LFS, Python 3, JDK 17, Android SDK 34/35 and NDK 27.0.12077973:
 ```sh

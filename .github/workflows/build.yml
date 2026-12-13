@@ -38,7 +38,7 @@ jobs:
           apk="$(find engine/app/build/outputs/apk/winxclipse/debug -name '*.apk' -print -quit)"
           test -n "$apk"
           cp "$apk" dist/Wined-0.1.0-arm64-debug.apk
-          sha256sum dist/*.apk > dist/SHA256SUMS
+          (cd dist && sha256sum *.apk > SHA256SUMS)
           tar --exclude=.git --exclude=.gradle --exclude=.cxx --exclude=build --exclude=local.properties -czf Wined-0.1.0-source.tar.gz engine scripts overlay engine.lock README.md LICENSE .github/workflows/build.yml
       - uses: actions/upload-artifact@v4
         with:
@@ -50,3 +50,37 @@ jobs:
           name: Wined-corresponding-source
           path: Wined-0.1.0-source.tar.gz
           if-no-files-found: error
+
+  publish:
+    name: Publish APK to GitHub Releases
+    needs: android
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Wined-arm64-debug
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: Wined-corresponding-source
+          path: release
+      - name: Publish versioned preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c SHA256SUMS
+          sha256sum Wined-0.1.0-source.tar.gz >> SHA256SUMS
+          tag="v0.1.0-preview.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Wined 0.1.0 — Preview ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --prerelease \
+            --notes "ARM64 experimental debug APK. Automated build and unit tests passed; Android device compatibility is not yet verified. Debug signing keys may vary between builds. Corresponding GPL source and SHA256 checksums are attached." \
+            Wined-0.1.0-arm64-debug.apk Wined-0.1.0-source.tar.gz SHA256SUMS
