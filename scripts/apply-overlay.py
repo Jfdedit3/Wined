@@ -6,6 +6,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from apply_audio import apply_audio
+from apply_mouse import apply_mouse
 
 root = Path(sys.argv[1]).resolve()
 overlay = Path(__file__).resolve().parents[1] / "overlay"
@@ -72,6 +73,7 @@ for relative in ("res/values-fr/strings.xml", "res/drawable/wined_icon.xml"):
     ET.parse(p)
 
 apply_audio(main)
+apply_mouse(main)
 
 # Detect missing LFS payloads before spending time on the Android build.
 for name in ("imagefs.tzst", "container_pattern_common.tzst", "proton-9.0-arm64ec_container_pattern.tzst", "proton-9.0-arm64ec.tzst"):
