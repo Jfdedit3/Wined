@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      CCACHE_DIR: ${{ runner.temp }}/wined-ccache
+      CCACHE_DIR: ${{ github.workspace }}/.wined-ccache
       CCACHE_MAXSIZE: 1G
       CCACHE_COMPILERCHECK: content
       CMAKE_C_COMPILER_LAUNCHER: ccache
