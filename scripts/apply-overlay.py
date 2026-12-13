@@ -24,7 +24,7 @@ for flavor in ("antutu", "geekbench", "pubg"):
     if n != 1:
         raise RuntimeError(f"Expected exactly one {flavor} flavor")
 s = replace_exact(s, 'versionName "0.9.6"', 'versionName "0.1.0"')
-s = replace_exact(s, 'versionCode 27', 'versionCode (System.getenv("WINED_VERSION_CODE") ?: "1").toInteger()')
+s = replace_exact(s, 'versionCode 27', 'versionCode = Integer.parseInt(System.getenv("WINED_VERSION_CODE") ?: "1")')
 # Keep the inherited signing configuration for release builds only.
 # Debug builds used by pull requests retain Android's standard debug key.
 if s.count('signingConfig signingConfigs.winxclipseUpdate') != 2:
